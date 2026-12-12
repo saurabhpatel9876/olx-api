@@ -7,18 +7,20 @@ import (
 	"os"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/saurabhpatel9876/olx-api/internal/config"
+	"github.com/saurabhpatel9876/olx-api/internal/db"
 	"github.com/saurabhpatel9876/olx-api/internal/handlers"
 )
 
 func main() {
 
 	cfg := config.MustLoad()
-	err := godotenv.Load()
+	_, err := db.Connect(cfg.DatabaseUrl)
 	if err != nil {
-		log.Fatal("error loading .evn")
+		log.Fatalf("main.db.connect %v", err)
 	}
+
+	fmt.Println("database connected....")
 	fmt.Println("olx-api server statting....")
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handlers.Health)

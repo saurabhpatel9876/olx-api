@@ -1,5 +1,5 @@
 
-.PHONY: build run start test tidy
+.PHONY: build run start test tidy migrate-up migrate-down migrate-force
 
 build:
 	@go build -o bin/api.exe ./cmd/api
@@ -15,3 +15,12 @@ test:
 
 tidy:
 	go mod tidy
+
+migrate-up:
+	@go run ./cmd/migrate up
+
+migrate-down:
+	@go run ./cmd/migrate down
+
+migrate-force:
+	@go run ./cmd/migrate force
