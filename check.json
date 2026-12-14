@@ -1,0 +1,17 @@
+{
+    "time": "2026-12-14T13:32:36.6811863+05:30",
+    "level": "INFO",
+    "msg": "delete:ERROR: relation \"listing\" does not exist (SQLSTATE 42P01)"
+}
+{
+    "time": "2026-12-14T13:32:36.6817817+05:30",
+    "level": "ERROR",
+    "source": {
+        "function": "github.com/saurabhpatel9876/olx-api/internal/handlers.listingHandler.Delete",
+        "file": "D:/Go lang/go_course_codersGyan/olx-api/internal/handlers/listings.go",
+        "line": 97
+    },
+    "msg": "delete failed",
+    "listing_id": "6083fc36-903c-4212-9bcd-0107aef58e70",
+    "err": "ERROR: relation \"listing\" does not exist (SQLSTATE 42P01)"
+}

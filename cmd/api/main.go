@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
@@ -20,10 +21,20 @@ func main() {
 		log.Fatalf("main.db.connect %v", err)
 	}
 
+	//we will set here slog from DELETE func
+	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		AddSource: true,
+		Level:     slog.LevelInfo, //if slog.LevelDebug start from debug to error but if we put info then it will ignore debug
+		//level always default set on info not debug
+	})
+	logger := slog.New(handler)
+	slog.SetDefault(logger)
+	// we set here slog default here in main()
+
 	fmt.Println("database connected....")
 	fmt.Println("olx-api server statting....")
 
-	lh := handlers.NewListingHandler(db)
+	lh := handlers.NewListingHandler(db, logger)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handlers.Health)

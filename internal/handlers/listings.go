@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"log"
+	"log/slog"
 	"net/http"
 	"time"
 )
@@ -18,7 +19,8 @@ type listing struct {
 }
 
 type listingHandler struct {
-	db *sql.DB
+	db     *sql.DB
+	logger *slog.Logger
 }
 
 // we making this function to use struct so we called it constructor
@@ -27,9 +29,10 @@ type listingHandler struct {
 // when we will do then we will remove http.HandlerFunc return frm List()
 // bcz we were using it bcz at that time we were taking List(db *sql.DB)
 // now we don't doing this so we will remove
-func NewListingHandler(db *sql.DB) *listingHandler {
+func NewListingHandler(db *sql.DB, logger *slog.Logger) *listingHandler {
 	return &listingHandler{
-		db: db,
+		db:     db,
+		logger: logger,
 	}
 }
 
@@ -43,7 +46,9 @@ func (lh listingHandler) List(w http.ResponseWriter, r *http.Request) {
 			LIMIT 100`)
 
 	if err != nil {
-		log.Printf("query:%v", err)
+		lh.logger.Error("listing query error", "err", err)
+		// log.Printf("query:%v", err)
+
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -54,11 +59,17 @@ func (lh listingHandler) List(w http.ResponseWriter, r *http.Request) {
 		var l listing
 		if err := rows.Scan(&l.ID, &l.Title, &l.Descriptin, &l.Price,
 			&l.City, &l.CreatedAt); err != nil {
-			log.Printf("rows.scan:%v", err)
+			// log.Printf("rows.scan:%v", err)
+			lh.logger.Error("rows scan error", "err", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
+
+		//now here we culd give info as well
+		lh.logger.Info("listing fetched", "total", len(listings))
+
 		listings = append(listings, l)
+
 	}
 	if err := rows.Err(); err != nil {
 		log.Printf("rows.err: %v", err)
@@ -79,11 +90,35 @@ func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ctx := r.Context()
 
+	//slog 4 things->debug,info,warn,error->4 level
+	// slog.Debug("debug log","listing_id", id)//debug log most information -4
+	// slog.Info("info log","listing_id", id)//0
+	// slog.Warn("warn log","listing_id", id)//4
+
+	//after we add logger in struct we could replace slog with lh.logger so-
+	// lh.logger.Debug("debug log", "listing_id", id)
+	// lh.logger.Info("info log", "listing_id", id)
+	// lh.logger.Warn("warn log", "listing_id", id)
+
 	_, err := lh.db.ExecContext(ctx,
-		`DELETE FROM listings WHERE id=$1`, id)
+		`DELETE FROM listing WHERE id=$1`, id)
 
 	if err != nil {
 		log.Printf("delete:%v", err)
+		//we use slog for structured log
+
+		// log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+		// we wanted to use this log in main()/api so we will commet here
+		//slog.New-->creating new handler we using slog.New
+		//bcz we wanted error in json form with slog.Error() it's
+		//in plain text form
+
+		// log.Error("delete failed", "listing_id", id, "err", err)
+		// slog.Error("delete failed", "listing_id", id, "err", err)//8
+
+		// we could replace here as well with lh.logger
+		lh.logger.Error("delete failed", "listing_id", id, "err", err)
+		//now instead of log.Error we could do slog.Error as we set on default in main()
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
