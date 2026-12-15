@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"github.com/saurabhpatel9876/olx-api/middleware"
 )
 
 type listing struct {
@@ -87,8 +89,10 @@ func (lh listingHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
-	id := r.PathValue("id")
 	ctx := r.Context()
+	// requestId := ctx.Value("requestCtxId").(string) //requestCtxId is coming from requestId.go file
+	requestId := middleware.RequestIDFromContext(ctx)
+	id := r.PathValue("id")
 
 	//slog 4 things->debug,info,warn,error->4 level
 	// slog.Debug("debug log","listing_id", id)//debug log most information -4
@@ -117,7 +121,7 @@ func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		// slog.Error("delete failed", "listing_id", id, "err", err)//8
 
 		// we could replace here as well with lh.logger
-		lh.logger.Error("delete failed", "listing_id", id, "err", err)
+		lh.logger.Error("delete failed", "listing_id", id, "request_id", requestId, "err", err)
 		//now instead of log.Error we could do slog.Error as we set on default in main()
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
