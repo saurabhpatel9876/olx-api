@@ -11,7 +11,7 @@ import (
 	"github.com/saurabhpatel9876/olx-api/internal/config"
 	"github.com/saurabhpatel9876/olx-api/internal/db"
 	"github.com/saurabhpatel9876/olx-api/internal/handlers"
-	"github.com/saurabhpatel9876/olx-api/middleware"
+	"github.com/saurabhpatel9876/olx-api/internal/middleware"
 )
 
 func main() {

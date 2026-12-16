@@ -8,7 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/saurabhpatel9876/olx-api/middleware"
+	httpx "github.com/saurabhpatel9876/olx-api/internal/httpX"
+	"github.com/saurabhpatel9876/olx-api/internal/middleware"
 )
 
 type listing struct {
@@ -123,7 +124,8 @@ func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		// we could replace here as well with lh.logger
 		lh.logger.Error("delete failed", "listing_id", id, "request_id", requestId, "err", err)
 		//now instead of log.Error we could do slog.Error as we set on default in main()
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		// http.Error(w, "internal error", http.StatusInternalServerError)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
