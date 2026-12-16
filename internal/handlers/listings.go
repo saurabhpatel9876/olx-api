@@ -16,7 +16,7 @@ type listing struct {
 	ID         string    `json:"id"`
 	Title      string    `json:"title"`
 	Descriptin string    `json:"description"`
-	Price      string    `json:"price"`
+	Price      int64     `json:"price"`
 	City       string    `json:"city"`
 	CreatedAt  time.Time `json:"created_at"`
 }
@@ -106,7 +106,7 @@ func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// lh.logger.Warn("warn log", "listing_id", id)
 
 	_, err := lh.db.ExecContext(ctx,
-		`DELETE FROM listing WHERE id=$1`, id)
+		`DELETE FROM listings WHERE id=$1`, id)
 
 	if err != nil {
 		log.Printf("delete:%v", err)
@@ -131,4 +131,33 @@ func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 	w.Write([]byte("ok"))
 
+}
+
+func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
+
+	ctx := r.Context()
+	// requestId := ctx.Value("requestCtxId").(string) //requestCtxId is coming from requestId.go file
+	requestId := middleware.RequestIDFromContext(ctx)
+
+	var req listing
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		lh.logger.Error("failed to deconde", "request_id", requestId, "err", err)
+		httpx.Error(w, http.StatusBadRequest, "invalid_body", httpx.CodeMalformedJson)
+		return
+	}
+	row := lh.db.QueryRowContext(ctx,
+		`INSERT INTO listings (title,description,price,city) VALUES($1, $2, $3, $4) RETURNING id`,
+		req.Title, req.Descriptin, req.Price, req.City)
+
+	var id string
+	if err := row.Scan(&id); err != nil {
+		lh.logger.Error("failed to insert", "request_id", requestId, "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrng", httpx.CodeInternalError)
+		return
+	}
+
+	lh.logger.Info("listing created", "request_id", requestId, "listing_id", id)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": id})
 }

@@ -13,6 +13,7 @@ const (
 	CodeInternalError    Code = "internal_error"
 	CodeNotFound         Code = "not_found"
 	CodeValidationFailed Code = "validation_found"
+	CodeMalformedJson    Code = "malformed_json"
 )
 
 type errorEnvelope struct {
