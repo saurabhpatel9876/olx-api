@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	httpx "github.com/saurabhpatel9876/olx-api/internal/httpX"
+	"github.com/saurabhpatel9876/olx-api/internal/httpx"
 	"github.com/saurabhpatel9876/olx-api/internal/middleware"
 )
 
