@@ -3,7 +3,7 @@ package handlers
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"log"
 	"log/slog"
 	"net/http"
@@ -147,7 +147,14 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusBadRequest, "invalid_body", httpx.CodeMalformedJson)
 		return
 	}
-	fmt.Println(req)
+	// fmt.Println(req)
+
+	if err := req.Validate(); err != nil {
+		var verr *ValidationError
+		errors.As(err, &verr)
+		httpx.ValidationError(w, http.StatusUnprocessableEntity, err.Error(), httpx.CodeValidationFailed, verr.Field)
+		return
+	}
 	row := lh.db.QueryRowContext(ctx,
 		`INSERT INTO listings (title,description,price,city) VALUES($1, $2, $3, $4) 
 		RETURNING id,title,created_at`,
