@@ -24,6 +24,7 @@ func Connect(databaseUrl string) (*sql.DB, error) {
 	ctxc, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := db.PingContext(ctxc); err != nil {
+		db.Close()
 
 		return nil, fmt.Errorf("db.ping:%w", err)
 	}
