@@ -36,12 +36,14 @@ func main() {
 	fmt.Println("olx-api server statting....")
 
 	lh := handlers.NewListingHandler(db, logger)
+	ah := handlers.NewAuthHandler(db, logger)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /listings", lh.List)
 	mux.HandleFunc("DELETE /listings/{id}", lh.Delete)
 	mux.HandleFunc("POST /listings", lh.Create)
+	mux.HandleFunc("POST /signup", ah.Signup)
 
 	handler := middleware.RequestId(mux)
 

@@ -44,7 +44,7 @@ func main() {
 			log.Fatal(err)
 		}
 	case "force":
-		if err := m.Force(-1); err != nil {
+		if err := m.Force(1); err != nil {
 			log.Fatal(err)
 		}
 
