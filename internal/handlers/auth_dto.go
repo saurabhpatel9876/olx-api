@@ -32,3 +32,27 @@ type SignupResponse struct {
 	ID        string    `json:"id"`
 	CreatedAt time.Time `json:"created_at"`
 }
+
+type SigninRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (req SigninRequest) Validate() error {
+	if strings.TrimSpace(req.Email) == "" {
+		return &ValidationError{Field: "name", Msg: "must not be empty"}
+	}
+
+	_, err := mail.ParseAddress(req.Email)
+	if err != nil {
+		return &ValidationError{Field: "email", Msg: "must be valid email"}
+	}
+
+	//we'll not validate for password becz it would be not secure as it'll tell 8 digit password or smth
+	return nil
+}
+
+type SigninResponse struct {
+	Token     string
+	ExpiresIn int
+}

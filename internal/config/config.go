@@ -55,6 +55,7 @@ type Config struct {
 	Port        string
 	Env         string
 	DatabaseUrl string
+	JwtKey      string
 }
 
 func MustLoad() Config {
@@ -77,9 +78,15 @@ func MustLoad() Config {
 		log.Fatal("DATABASE_URL is required")
 	}
 
+	jwtKey := os.Getenv("JWT_KEY")
+	if jwtKey == "" {
+		log.Fatal("jwtkey is required")
+	}
+
 	return Config{
 		Port:        port,
 		Env:         env,
 		DatabaseUrl: dbUrl,
+		JwtKey:      jwtKey,
 	}
 }
