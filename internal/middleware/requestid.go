@@ -7,11 +7,14 @@ import (
 	"github.com/google/uuid"
 )
 
-type ctxKey int
+// HTTP headers allow clients and servers to exchange additional information.
+// type ctxKey int
 
-const (
-	requestIDKey ctxKey = iota
-)
+// const (
+//
+//	requestIDKey ctxKey = iota
+//
+// )
 const (
 	requestId = "X-Request-ID"
 )
@@ -28,11 +31,12 @@ func RequestId(next http.Handler) http.Handler {
 			id = uuid.NewString()
 		}
 		w.Header().Add(requestId, id) //we use this for next(middleware)
-		ctx := context.WithValue(r.Context(), requestIDKey, id)
+		//we even could use here w.Header().Set()
+		ctx := context.WithValue(r.Context(), requestIDKey, id) //key-value pair
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
-	
+
 // as now we replace "requestId" with requestIDkey so now we need to change in listing.go file
 // as well but we don't wanted to export that's why we didn't give capital letter so we will make
 // a function whic we will export

@@ -8,12 +8,15 @@ import (
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/saurabhpatel9876/olx-api/internal/httpx"
 )
 
-const (
-	userIDKey ctxKey = iota + 100
-)
+// const (
+//
+//	userIDKey ctxKey = iota + 100
+//
+// )
 const (
 	authorization = "Authorization"
 )
@@ -36,7 +39,7 @@ func RequireAuth(logger *slog.Logger, secret string) func(next http.Handler) htt
 				return
 			}
 
-			//bearer token
+			//bearer token-- it written smth like that "Bearer abc1234...." but we wanted only abc1234... so we cut
 			raw, ok := strings.CutPrefix(authHeader, "Bearer ") //space must give
 			if !ok || raw == "" {
 				log.Error("no jwt token found")
@@ -49,7 +52,7 @@ func RequireAuth(logger *slog.Logger, secret string) func(next http.Handler) htt
 				if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
 					return nil, errors.New("unexpected signing method")
 				}
-				return secret, nil
+				return []byte(secret), nil
 			}, jwt.WithValidMethods([]string{"HS256"}))
 			if err != nil {
 				log.Info("token rejected", "err", err)
@@ -58,10 +61,30 @@ func RequireAuth(logger *slog.Logger, secret string) func(next http.Handler) htt
 				return
 			}
 
-			context.WithValue(ctx)
+			//it's very necessary to do because id is in string but userIDKey is in uuid so we have to convert into uuid
+			userID, err := uuid.Parse(claims.Subject)
+			if err != nil {
+				log.Error("string to uuid failed", "err", err)
+				httpx.Error(w, http.StatusUnauthorized, "token is invalid or expired", httpx.CodeUnauthenticated)
+				return
+			}
 
-			next.ServeHTTP(w, r.WithContext(ctx))
+			ctxWithUserID := context.WithValue(ctx, userIDKey, userID)
+
+			next.ServeHTTP(w, r.WithContext(ctxWithUserID))
 		})
 	}
+
+}
+
+func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
+
+	// id, _ := ctx.Value(userIDKey).(uuid.UUID)
+	// return id
+	//user_id:00000000-0000-0000-0000-000000000000 we were getting this wehen we were doing id,_
+
+	id, ok := ctx.Value(userIDKey).(uuid.UUID)
+
+	return id, ok
 
 }

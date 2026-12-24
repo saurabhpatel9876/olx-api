@@ -40,7 +40,7 @@ type SigninRequest struct {
 
 func (req SigninRequest) Validate() error {
 	if strings.TrimSpace(req.Email) == "" {
-		return &ValidationError{Field: "name", Msg: "must not be empty"}
+		return &ValidationError{Field: "email", Msg: "must not be empty"}
 	}
 
 	_, err := mail.ParseAddress(req.Email)

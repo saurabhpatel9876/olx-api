@@ -37,16 +37,18 @@ func main() {
 
 	lh := handlers.NewListingHandler(db, logger)
 	ah := handlers.NewAuthHandler(db, logger, cfg)
+	requireAuth := middleware.RequireAuth(logger, cfg.JwtKey)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /listings", lh.List)
-	mux.HandleFunc("DELETE /listings/{id}", lh.Delete)
-	mux.HandleFunc("POST /listings", lh.Create)
+	mux.Handle("DELETE /listings/{id}", requireAuth(http.HandlerFunc(lh.Delete)))
+	mux.Handle("POST /listings", requireAuth(http.HandlerFunc(lh.Create)))
 	mux.HandleFunc("POST /signup", ah.Signup)
 	mux.HandleFunc("POST /signin", ah.Signin)
 
 	handler := middleware.RequestId(mux)
+	//now This means every request passing through this server will pass through Request ID middleware before reaching the router.
 
 	serv := http.Server{
 		// Addr:         ":" + os.Getenv("PORT"),

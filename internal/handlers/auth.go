@@ -47,6 +47,11 @@ func (ah AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	requestId := middleware.RequestIDFromContext(ctx)
 
 	log := ah.logger.With("request_id", requestId)
+	// 	This creates a logger containing the request ID as a persistent attribute.
+	// For example:
+	// log.Error("failed to decode", "err", err)
+	// The request ID will automatically be included in that log entry.
+	// This is useful because we can connect multiple log messages belonging to the same HTTP request.
 
 	// var req listing //when we using this then we getting "id" value in terminal when we print req
 	var req SignupRequest
@@ -82,8 +87,10 @@ func (ah AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		//now here we doing if email is same then we wanted to show better error to client
 		var pgErr *pgconn.PgError
+		//it hold PostgreSQL-specific error details.
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 
+			//23505 means unique_violation.
 			httpx.Error(w, http.StatusConflict, "email already taken", httpx.CodeConflict)
 			return
 		}
@@ -147,6 +154,7 @@ func (ah AuthHandler) Signin(w http.ResponseWriter, r *http.Request) {
 	if err = bcrypt.CompareHashAndPassword([]byte(u.Password), []byte(req.Password)); err != nil {
 		log.Warn("password mismatch", "user_id", u.ID)
 		httpx.Error(w, http.StatusUnauthorized, "email or password doesn't match", httpx.CodeUnauthenticated)
+		return
 	}
 
 	tokenTTL := 24 * time.Hour

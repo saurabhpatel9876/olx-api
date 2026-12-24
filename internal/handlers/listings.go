@@ -4,12 +4,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
 	"time"
 
 	// "github.com/saurabhpatel9876/olx-api/internal/httpx"
+	"github.com/google/uuid"
 	"github.com/saurabhpatel9876/olx-api/internal/httpx"
 	"github.com/saurabhpatel9876/olx-api/internal/middleware"
 )
@@ -20,6 +22,7 @@ type listing struct {
 	Descriptin string    `json:"description"`
 	Price      int64     `json:"price"`
 	City       string    `json:"city"`
+	UserID     uuid.UUID `json:"user_id"`
 	CreatedAt  time.Time `json:"created_at"`
 }
 
@@ -49,6 +52,12 @@ func (lh listingHandler) List(w http.ResponseWriter, r *http.Request) {
 		    FROM listings
 			ORDER BY created_at DESC
 			LIMIT 100`)
+	//here - ORDER BY created_at DESC: newest listings first.
+	// - LIMIT 100: return at most 100 listings.
+
+	// Why QueryContext() instead of QueryRowContext()?
+	// - QueryContext() is for zero, one, or many rows.
+	// - QueryRowContext() is for a query where you expect one row.
 
 	if err != nil {
 		lh.logger.Error("listing query error", "err", err)
@@ -69,6 +78,14 @@ func (lh listingHandler) List(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
+
+		// 		see here-rows.Next() doesn't put the database values into our Go struct.
+
+		// It only advances to the next row.
+
+		// We need another method to copy those values into Go variables.
+
+		// That's what rows.Scan() does.
 
 		//now here we culd give info as well
 		lh.logger.Info("listing fetched", "total", len(listings))
@@ -140,6 +157,13 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// requestId := ctx.Value("requestCtxId").(string) //requestCtxId is coming from requestId.go file
 	requestId := middleware.RequestIDFromContext(ctx)
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		lh.logger.Error("no userid found in cntext", "request_id", requestId)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrng", httpx.CodeInternalError)
+		return
+	}
+	fmt.Println("userId:", userID)
 
 	// var req listing //when we using this then we getting "id" value in terminal when we print req
 	var req CreateListingRequest
@@ -153,13 +177,16 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if err := req.Validate(); err != nil {
 		var verr *ValidationError
 		errors.As(err, &verr)
+		// 		- errors.Is() checks whether an error matches a particular error value.
+		// - errors.As() checks whether an error has a particular type and extracts it.
+
 		httpx.ValidationError(w, http.StatusUnprocessableEntity, err.Error(), httpx.CodeValidationFailed, verr.Field)
 		return
 	}
 	row := lh.db.QueryRowContext(ctx,
-		`INSERT INTO listings (title,description,price,city) VALUES($1, $2, $3, $4) 
+		`INSERT INTO listings (user_id,title,description,price,city) VALUES($1, $2, $3, $4,$5) 
 		RETURNING id,title,created_at`,
-		req.Title, req.Descriptin, req.Price, req.City)
+		userID, req.Title, req.Descriptin, req.Price, req.City)
 
 	// var id string
 	// var out listing

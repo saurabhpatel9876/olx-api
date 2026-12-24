@@ -12,7 +12,7 @@ const (
 	CodeInvalidID        Code = "invalid_id"
 	CodeInternalError    Code = "internal_error"
 	CodeNotFound         Code = "not_found"
-	CodeValidationFailed Code = "validation_found"
+	CodeValidationFailed Code = "validation_failed"
 	CodeMalformedJson    Code = "malformed_json"
 	CodeUnauthenticated  Code = "unauthenticated"
 	CodeForbidden        Code = "forbidden"
