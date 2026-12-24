@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -114,6 +113,13 @@ func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	requestId := middleware.RequestIDFromContext(ctx)
 	id := r.PathValue("id")
 
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		lh.logger.Error("no userid found in cntext", "request_id", requestId)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrng", httpx.CodeInternalError)
+		return
+	}
+
 	//slog 4 things->debug,info,warn,error->4 level
 	// slog.Debug("debug log","listing_id", id)//debug log most information -4
 	// slog.Info("info log","listing_id", id)//0
@@ -125,7 +131,8 @@ func (lh listingHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	// lh.logger.Warn("warn log", "listing_id", id)
 
 	_, err := lh.db.ExecContext(ctx,
-		`DELETE FROM listings WHERE id=$1`, id)
+		`DELETE FROM listings WHERE id=$1 AND user_id=$2`, id, userID)
+	//AND user_id=$2 it's important put only then authorized when can delete otherwise anyone could
 
 	if err != nil {
 		log.Printf("delete:%v", err)
@@ -163,7 +170,7 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		httpx.Error(w, http.StatusInternalServerError, "something went wrng", httpx.CodeInternalError)
 		return
 	}
-	fmt.Println("userId:", userID)
+	// fmt.Println("userId:", userID)
 
 	// var req listing //when we using this then we getting "id" value in terminal when we print req
 	var req CreateListingRequest
