@@ -52,10 +52,14 @@ import (
 )
 
 type Config struct {
-	Port        string
-	Env         string
-	DatabaseUrl string
-	JwtKey      string
+	Port                string
+	Env                 string
+	DatabaseUrl         string
+	JwtKey              string
+	StorageAccountID    string
+	StorageAccessKey    string
+	StorageAccessSecret string
+	StorageBucket       string
 }
 
 func MustLoad() Config {
@@ -83,10 +87,34 @@ func MustLoad() Config {
 		log.Fatal("jwtkey is required")
 	}
 
+	storageAccountID := os.Getenv("STORAGE_ACCOUNT_ID")
+	if storageAccountID == "" {
+		log.Fatal("STORAGE_ACCOUNT_ID is required")
+	}
+
+	storageAccessKey := os.Getenv("STORAGE_ACCESSKEY")
+	if storageAccessKey == "" {
+		log.Fatal("STORAGE_ACCESSKEY is required")
+	}
+
+	storageAccessSecret := os.Getenv("STORAGE_ACCESS_SECRET")
+	if storageAccessSecret == "" {
+		log.Fatal("STORAGE_ACCESS_SECRET is required")
+	}
+
+	bucket := os.Getenv("BUCKET")
+	if bucket == "" {
+		log.Fatal("bucket is required")
+	}
+
 	return Config{
-		Port:        port,
-		Env:         env,
-		DatabaseUrl: dbUrl,
-		JwtKey:      jwtKey,
+		Port:                port,
+		Env:                 env,
+		DatabaseUrl:         dbUrl,
+		JwtKey:              jwtKey,
+		StorageAccountID:    storageAccountID,
+		StorageAccessKey:    storageAccessKey,
+		StorageAccessSecret: storageAccessSecret,
+		StorageBucket:       bucket,
 	}
 }

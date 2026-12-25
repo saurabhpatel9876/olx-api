@@ -46,11 +46,24 @@ func NewListingHandler(db *sql.DB, logger *slog.Logger) *listingHandler {
 func (lh listingHandler) List(w http.ResponseWriter, r *http.Request) {
 	//request context scope is provided by r
 	ctx := r.Context()
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		lh.logger.Error("no user ID found in context")
+		httpx.Error(
+			w,
+			http.StatusInternalServerError,
+			"something went wrong",
+			httpx.CodeInternalError,
+		)
+		return
+	}
+
 	rows, err := lh.db.QueryContext(ctx,
-		`SELECT id,title,description,price,city,created_at
+		`SELECT id,title,description,price,city,user_id,created_at
 		    FROM listings
+			WHERE user_id=$1
 			ORDER BY created_at DESC
-			LIMIT 100`)
+			LIMIT 100`, userID)
 	//here - ORDER BY created_at DESC: newest listings first.
 	// - LIMIT 100: return at most 100 listings.
 
@@ -71,7 +84,7 @@ func (lh listingHandler) List(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var l listing
 		if err := rows.Scan(&l.ID, &l.Title, &l.Descriptin, &l.Price,
-			&l.City, &l.CreatedAt); err != nil {
+			&l.City, &l.UserID, &l.CreatedAt); err != nil {
 			// log.Printf("rows.scan:%v", err)
 			lh.logger.Error("rows scan error", "err", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)
