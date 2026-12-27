@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/saurabhpatel9876/olx-api/internal/httpx"
 	"github.com/saurabhpatel9876/olx-api/internal/middleware"
@@ -54,6 +55,8 @@ func (uh UploadHandler) Presign(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	uploads := make([]PresignUpload, 0, len(req.Files))
+
 	//checking file content type-jpeg/png or any type
 	for _, f := range req.Files {
 		ext, ok := allowdContentTypes[f.ContentType]
@@ -69,7 +72,23 @@ func (uh UploadHandler) Presign(w http.ResponseWriter, r *http.Request) {
 		}
 		key := mintUploadKey(userID, ext)
 		//acutally presigning
+		url, err := uh.store.PresignUpload(ctx, key, f.ContentType, f.SizeBytes, presignTTL)
+		if err != nil {
+			log.Error("presign failed", "err", err, "key", key)
+			httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+			return
+		}
 
+		uploads = append(uploads, PresignUpload{
+			UploadURL: url,
+			ObjectKey: key,
+			ExpiresAt: time.Now().Add(presignTTL),
+		})
 	}
+	log.Info("presingned upload issued", "count", len(uploads))
+
+	w.Header().Set("Content-Type", "application/json")
+
+	_ = json.NewEncoder(w).Encode(PresingResponse{Uploads: uploads})
 
 }

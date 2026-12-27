@@ -1,15 +1,25 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+// type ImageSource struct {
+// 	UploadKey string `json:"upload_key"` //which client sent uploads/
+// 	ObjectKey string `json:"object_key"` //listings/sdfds... final keys
+// }
 
 const (
 	maxImageBytes      = 5 * 1024 * 1024 //5mb
 	maxImagePerListing = 10
 	uploadPrefix       = "uploads"
+	listingPrefix      = "listings"
+	presignTTL         = 5 * time.Minute
 )
 
 var allowdContentTypes = map[string]string{
@@ -19,6 +29,41 @@ var allowdContentTypes = map[string]string{
 }
 
 // uploads/{user_id}{uuid}.jpg
+// objkey= uploads/c24a8cfd-336e-47f4-a9f0-61d38e075f72/7beb4ee0-4a72-43d8-a963-021d48da7e88.jpg
 func mintUploadKey(userID uuid.UUID, ext string) string {
 	return fmt.Sprintf("%s/%s/%s.%s", uploadPrefix, userID, uuid.New(), ext)
+}
+
+// {listingsPrefix}{listingId}/{imageID}.jpg
+func mintFinalObjectKey(listingId, imageID uuid.UUID, ext string) string {
+	return fmt.Sprintf("%s/%s/%s.%s", listingPrefix, listingId, imageID, ext)
+}
+
+// here we wanted only this part 7beb4ee0-4a72-43d8-a963-021d48da7e88 not whole we wanted to cut from uploads/c24a8cfd-336e-47f4-a9f0-61d38e075f72/7beb4ee0-4a72-43d8-a963-021d48da7e88.jpg
+func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, string, error) {
+	rest, ok := strings.CutPrefix(key, fmt.Sprintf("%s/%s", uploadPrefix, userID))
+	if !ok {
+		return uuid.Nil, "", errors.New("object_keys doesn't belong to this user")
+	}
+	if strings.Contains(rest, "/") {
+		return uuid.Nil, "", errors.New("object_key has unexpected shape")
+	}
+	base, ext, ok := strings.Cut(rest, ".")
+	if !ok || allowedExt(ext) {
+		return uuid.Nil, "", errors.New("object_key has invalid key extentsion")
+	}
+	id, err := uuid.Parse(base)
+	if err != nil {
+		return uuid.Nil, "", errors.New("object key is not a well formed upload key")
+	}
+	return id, ext, nil
+}
+
+func allowedExt(ext string) bool {
+	for _, e := range allowdContentTypes {
+		if e == ext {
+			return true
+		}
+	}
+	return false
 }

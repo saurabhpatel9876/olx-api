@@ -12,7 +12,9 @@ import (
 	// "github.com/saurabhpatel9876/olx-api/internal/httpx"
 	"github.com/google/uuid"
 	"github.com/saurabhpatel9876/olx-api/internal/httpx"
+	"github.com/saurabhpatel9876/olx-api/internal/jobs"
 	"github.com/saurabhpatel9876/olx-api/internal/middleware"
+	"github.com/saurabhpatel9876/olx-api/internal/storage"
 )
 
 type listing struct {
@@ -26,8 +28,9 @@ type listing struct {
 }
 
 type listingHandler struct {
-	db     *sql.DB
-	logger *slog.Logger
+	db      *sql.DB
+	logger  *slog.Logger
+	storage *storage.Client
 }
 
 // we making this function to use struct so we called it constructor
@@ -36,10 +39,11 @@ type listingHandler struct {
 // when we will do then we will remove http.HandlerFunc return frm List()
 // bcz we were using it bcz at that time we were taking List(db *sql.DB)
 // now we don't doing this so we will remove
-func NewListingHandler(db *sql.DB, logger *slog.Logger) *listingHandler {
+func NewListingHandler(db *sql.DB, logger *slog.Logger, storage *storage.Client) *listingHandler {
 	return &listingHandler{
-		db:     db,
-		logger: logger,
+		db:      db,
+		logger:  logger,
+		storage: storage,
 	}
 }
 
@@ -177,6 +181,7 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// requestId := ctx.Value("requestCtxId").(string) //requestCtxId is coming from requestId.go file
 	requestId := middleware.RequestIDFromContext(ctx)
+	log := lh.logger.With("request_id", requestId)
 	userID, ok := middleware.UserIDFromContext(ctx)
 	if !ok {
 		lh.logger.Error("no userid found in cntext", "request_id", requestId)
@@ -203,21 +208,116 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		httpx.ValidationError(w, http.StatusUnprocessableEntity, err.Error(), httpx.CodeValidationFailed, verr.Field)
 		return
 	}
-	row := lh.db.QueryRowContext(ctx,
-		`INSERT INTO listings (user_id,title,description,price,city) VALUES($1, $2, $3, $4,$5) 
-		RETURNING id,title,created_at`,
-		userID, req.Title, req.Descriptin, req.Price, req.City)
+
+	listingID := uuid.New()
+	//objkey= uploads/c24a8cfd-336e-47f4-a9f0-61d38e075f72/7beb4ee0-4a72-43d8-a963-021d48da7e88.jpg
+	sources := make([]jobs.ImageSource, 0, len(req.ImageKeys))
+
+	for _, key := range req.ImageKeys {
+		imageID, ext, err := parseUploadKeys(key, userID)
+		if err != nil {
+			lh.logger.Error("failed to parse image key", "request_id", requestId, "err", err)
+			httpx.Error(w, http.StatusBadRequest, "invalid_body", httpx.CodeMalformedJson)
+			return
+		}
+
+		//list sources []{uploadKey,finalUploadkey}
+		sources = append(sources, jobs.ImageSource{
+			UploadKey: key,
+			ObjectKey: mintFinalObjectKey(listingID, imageID, ext),
+		})
+
+	}
+
+	for _, s := range sources {
+		contentLength, contentType, err := lh.storage.Head(ctx, s.UploadKey)
+		if errors.Is(err, storage.ErrNotFound) {
+			httpx.ValidationError(w, http.StatusBadRequest, "no object found at object_key", httpx.CodeMalformedJson, "image_keys")
+			return
+		}
+		if err != nil {
+			// todo:logo<=important
+			httpx.ValidationError(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError, "image_keys")
+			return
+
+		}
+		if contentLength <= 0 || contentLength > maxImageBytes {
+
+			//todo:maybe delete the object?
+			httpx.ValidationError(w, http.StatusBadRequest, "uploaded object size violates the size limit", httpx.CodeValidationFailed, "image_keys")
+			return
+
+		}
+		if _, ok := allowdContentTypes[contentType]; !ok {
+			//todo:delete the object?
+			httpx.ValidationError(w, http.StatusBadRequest, "uploaded objet has an unsupported content type", httpx.CodeInternalError, "image_keys")
+			return
+		}
+	}
+
+	tx, err := lh.db.BeginTx(ctx, nil)
+	if err != nil {
+		log.Error("begin tx failed", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrng", httpx.CodeInternalError)
+		return
+	}
+
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	row := tx.QueryRowContext(ctx,
+		`INSERT INTO listings (id,user_id,title,description,price,city) VALUES($1, $2, $3, $4,$5,$6) 
+		RETURNING id,title,status,created_at`,
+		listingID, userID, req.Title, req.Descriptin, req.Price, req.City)
 
 	// var id string
 	// var out listing
 	var out CreateListingResponse
-	if err := row.Scan(&out.ID, &out.Title, &out.CreatedAt); err != nil {
+	if err := row.Scan(&out.ID, &out.Title, &out.Status, &out.CreatedAt); err != nil {
 		lh.logger.Error("failed to insert", "request_id", requestId, "err", err)
 		httpx.Error(w, http.StatusInternalServerError, "something went wrng", httpx.CodeInternalError)
 		return
 	}
 
+	for i, s := range sources {
+		_, err := tx.ExecContext(ctx, `
+		INSERT INTO images(listing_id,object_key,position VALUES ($1, $2, $3)`, listingID, s.UploadKey, int16(i))
+		if err != nil {
+			log.Error("insert iamge failed", "object_key", s.UploadKey, "err", err)
+			httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+			return
+		}
+	}
+
+	payload, err := json.Marshal(jobs.ProcessImagePayload{
+		ListingID: listingID,
+		Sources:   sources,
+	})
+	if err != nil {
+		log.Error("marhsal job payload failed", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
+	_, err = tx.ExecContext(ctx, `
+	INSERT INTO jobs (kind,payload) VALUES ($1,$2)`, jobs.KindProcessListingImage, payload)
+
+	if err != nil {
+		log.Error("insert job failed", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
+	//commit
+	if err := tx.Commit(); err != nil {
+		log.Error("commit failed", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
 	lh.logger.Info("listing created", "request_id", requestId, "listing_id", out.ID)
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	// _ = json.NewEncoder(w).Encode(map[string]string{"id": id})

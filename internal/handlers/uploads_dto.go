@@ -1,5 +1,7 @@
 package handlers
 
+import "time"
+
 // {
 //     "files":[{
 //         "content_type":"image/jpeg",
@@ -13,4 +15,14 @@ type PresignRequest struct {
 type PresignFile struct {
 	ContentType string `json:"content_type"`
 	SizeBytes   int64  `json:"size_bytes"`
+}
+
+type PresignUpload struct {
+	UploadURL string    `json:"upload_url"`
+	ObjectKey string    `json:"object_key"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+type PresingResponse struct {
+	Uploads []PresignUpload `json:"uploads"`
 }

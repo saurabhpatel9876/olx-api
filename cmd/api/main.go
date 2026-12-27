@@ -49,12 +49,12 @@ func main() {
 		Bucket:       cfg.StorageBucket,
 	})
 	if err != nil {
-		log.Fatalf("main.storage.r2", err)
+		log.Fatalf("main.storage.r2 %v", err)
 	}
 
 	fmt.Println("storage ininaliased...")
 
-	lh := handlers.NewListingHandler(db, logger)
+	lh := handlers.NewListingHandler(db, logger, store)
 	ah := handlers.NewAuthHandler(db, logger, cfg)
 	uh := handlers.NewUploadHandler(logger, store)
 
