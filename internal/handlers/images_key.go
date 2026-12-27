@@ -41,7 +41,9 @@ func mintFinalObjectKey(listingId, imageID uuid.UUID, ext string) string {
 
 // here we wanted only this part 7beb4ee0-4a72-43d8-a963-021d48da7e88 not whole we wanted to cut from uploads/c24a8cfd-336e-47f4-a9f0-61d38e075f72/7beb4ee0-4a72-43d8-a963-021d48da7e88.jpg
 func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, string, error) {
-	rest, ok := strings.CutPrefix(key, fmt.Sprintf("%s/%s", uploadPrefix, userID))
+	// rest, ok := strings.CutPrefix(key, fmt.Sprintf("%s/%s", uploadPrefix, userID))
+	prefix := fmt.Sprintf("%s/%s/", uploadPrefix, userID)
+	rest, ok := strings.CutPrefix(key, prefix)
 	if !ok {
 		return uuid.Nil, "", errors.New("object_keys doesn't belong to this user")
 	}
@@ -49,9 +51,14 @@ func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, string, error) {
 		return uuid.Nil, "", errors.New("object_key has unexpected shape")
 	}
 	base, ext, ok := strings.Cut(rest, ".")
-	if !ok || allowedExt(ext) {
-		return uuid.Nil, "", errors.New("object_key has invalid key extentsion")
+	// if !ok || allowedExt(ext) {
+	// 	return uuid.Nil, "", errors.New("object_key has invalid key extentsion")
+	// }
+
+	if !ok || !allowedExt(ext) {
+		return uuid.Nil, "", errors.New("object_key has invalid key extension")
 	}
+
 	id, err := uuid.Parse(base)
 	if err != nil {
 		return uuid.Nil, "", errors.New("object key is not a well formed upload key")
