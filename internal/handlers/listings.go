@@ -282,7 +282,7 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	for i, s := range sources {
 		_, err := tx.ExecContext(ctx, `
-		INSERT INTO images(listing_id,object_key,position VALUES ($1, $2, $3)`, listingID, s.UploadKey, int16(i))
+		INSERT INTO images(listing_id,object_key,position) VALUES ($1, $2, $3)`, listingID, s.UploadKey, int16(i))
 		if err != nil {
 			log.Error("insert iamge failed", "object_key", s.UploadKey, "err", err)
 			httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
