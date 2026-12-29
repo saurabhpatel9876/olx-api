@@ -94,6 +94,9 @@ const (
 	uploadPrefix       = "uploads"
 	listingPrefix      = "listings"
 	presignTTL         = 5 * time.Minute
+	//todo:currently we convert all inages to jpeg. may be later we'll support other format
+	//then we will need to change this..
+	imageExt = "jpg"
 )
 
 var allowdContentTypes = map[string]string{
@@ -102,14 +105,20 @@ var allowdContentTypes = map[string]string{
 	"image/webp": "webp",
 }
 
+func mintImagekey(imageId uuid.UUID) string {
+	//todo:currently we convert all inages to jpeg. may be later we'll support other format
+	//then we will need to change this..
+	return fmt.Sprintf("%s.%s", imageId, imageExt)
+}
+
 // Generates: uploads/{userID}/{imageID}.jpg
 func mintUploadKey(userID uuid.UUID, ext string) string {
 	return fmt.Sprintf("%s/%s/%s.%s", uploadPrefix, userID, uuid.New(), ext)
 }
 
 // Generates: listings/{listingID}/{imageID}.jpg
-func mintFinalObjectKey(listingID, imageID uuid.UUID, ext string) string {
-	return fmt.Sprintf("%s/%s/%s.%s", listingPrefix, listingID, imageID, ext)
+func mintFinalObjectKey(listingID, imageID uuid.UUID) string {
+	return fmt.Sprintf("%s/%s/%s.%s", listingPrefix, listingID, mintImagekey(imageID))
 }
 
 // Parses: uploads/{userID}/{imageID}.jpg
@@ -130,8 +139,15 @@ func parseUploadKeys(key string, userID uuid.UUID) (uuid.UUID, string, error) {
 	rest = strings.TrimPrefix(rest, "/")
 
 	// Reject unexpected additional directories.
+	// if strings.Contains(rest, "/") {
+	// 	return uuid.Nil, "", errors.New("object_key has unexpected shape")
+	// }
+
 	if strings.Contains(rest, "/") {
-		return uuid.Nil, "", errors.New("object_key has unexpected shape")
+		return uuid.Nil, "", fmt.Errorf(
+			"object_key has unexpected shape: rest=%q",
+			rest,
+		)
 	}
 
 	// Separate image UUID and extension.

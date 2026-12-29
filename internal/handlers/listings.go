@@ -212,19 +212,26 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	listingID := uuid.New()
 	//objkey= uploads/c24a8cfd-336e-47f4-a9f0-61d38e075f72/7beb4ee0-4a72-43d8-a963-021d48da7e88.jpg
 	sources := make([]jobs.ImageSource, 0, len(req.ImageKeys))
+	imageKeys := make([]string, 0, len(req.ImageKeys))
 
 	for _, key := range req.ImageKeys {
-		imageID, ext, err := parseUploadKeys(key, userID)
+		log.Info("checking image ownership",
+			"authenticated_user_id", userID,
+			"received_image_key", key,
+		)
+		imageID, _, err := parseUploadKeys(key, userID)
 		if err != nil {
 			lh.logger.Error("failed to parse image key", "request_id", requestId, "err", err)
 			httpx.Error(w, http.StatusBadRequest, "invalid_body", httpx.CodeMalformedJson)
 			return
 		}
 
+		imageKeys = append(imageKeys, mintImagekey(imageID))
+
 		//list sources []{uploadKey,finalUploadkey}
 		sources = append(sources, jobs.ImageSource{
 			UploadKey: key,
-			ObjectKey: mintFinalObjectKey(listingID, imageID, ext),
+			ObjectKey: mintFinalObjectKey(listingID, imageID),
 		})
 
 	}
@@ -280,11 +287,12 @@ func (lh listingHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	for i, s := range sources {
+	//images
+	for i, imageKey := range imageKeys {
 		_, err := tx.ExecContext(ctx, `
-		INSERT INTO images(listing_id,object_key,position) VALUES ($1, $2, $3)`, listingID, s.UploadKey, int16(i))
+		INSERT INTO images(listing_id,object_key,position) VALUES ($1, $2, $3)`, listingID, imageKey, int16(i))
 		if err != nil {
-			log.Error("insert iamge failed", "object_key", s.UploadKey, "err", err)
+			log.Error("insert iamge failed", "object_key", imageKey, "err", err)
 			httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
 			return
 		}
